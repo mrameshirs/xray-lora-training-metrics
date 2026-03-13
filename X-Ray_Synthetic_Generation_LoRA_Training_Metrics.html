@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>X-Ray Synthetic Generation - LoRA Training Metrics | Stable Diffusion</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            text-align: center;
+            color: #2d3748;
+            margin-bottom: 10px;
+            font-size: 32px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #718096;
+            margin-bottom: 30px;
+            font-size: 16px;
+        }
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .metric-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            opacity: 0.9;
+            font-weight: 500;
+        }
+        .metric-card .value {
+            font-size: 28px;
+            font-weight: bold;
+            margin: 0;
+        }
+        .metric-card .change {
+            font-size: 12px;
+            margin-top: 5px;
+            opacity: 0.8;
+        }
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        .chart-container {
+            background: #f7fafc;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .chart-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .full-width {
+            grid-column: 1 / -1;
+        }
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            .full-width {
+                grid-column: 1;
+            }
+        }
+        .summary-box {
+            background: #edf2f7;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+        .summary-box h3 {
+            margin-top: 0;
+            color: #2d3748;
+        }
+        .summary-box ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        .summary-box li {
+            margin: 8px 0;
+            color: #4a5568;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>X-Ray Synthetic Image Generation</h1>
+        <p class="subtitle">LoRA Fine-Tuning with Stable Diffusion • 5 Epochs • 6,625 Steps</p>
+        
+        <!-- Key Metrics Cards -->
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <h3>Final Training Loss</h3>
+                <p class="value">0.723</p>
+                <p class="change">↓ 18.4% from Epoch 1</p>
+            </div>
+            <div class="metric-card">
+                <h3>Final Validation Loss</h3>
+                <p class="value">0.731</p>
+                <p class="change">↓ 7.9% from Epoch 1</p>
+            </div>
+            <div class="metric-card">
+                <h3>Best ROUGE-1 Score</h3>
+                <p class="value">2.765</p>
+                <p class="change">Achieved at Epoch 3</p>
+            </div>
+            <div class="metric-card">
+                <h3>Best ROUGE-2 Score</h3>
+                <p class="value">0.353</p>
+                <p class="change">Achieved at Epoch 4</p>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-grid">
+            <!-- Loss Curves -->
+            <div class="chart-container">
+                <div class="chart-title">Training & Validation Loss</div>
+                <canvas id="lossChart"></canvas>
+            </div>
+
+            <!-- ROUGE Scores -->
+            <div class="chart-container">
+                <div class="chart-title">ROUGE Scores Evolution</div>
+                <canvas id="rougeChart"></canvas>
+            </div>
+
+            <!-- Generation Length -->
+            <div class="chart-container">
+                <div class="chart-title">Generation Length per Epoch</div>
+                <canvas id="genLenChart"></canvas>
+            </div>
+
+            <!-- ROUGE-2 Focus -->
+            <div class="chart-container">
+                <div class="chart-title">ROUGE-2 Score (Bigram Overlap)</div>
+                <canvas id="rouge2Chart"></canvas>
+            </div>
+        </div>
+
+        <!-- Summary Box -->
+        <div class="summary-box">
+            <h3>🏥 X-Ray Synthetic Generation - Training Summary</h3>
+            <ul>
+                <li><strong>Model Architecture:</strong> Stable Diffusion with LoRA (Low-Rank Adaptation)</li>
+                <li><strong>Application:</strong> Synthetic X-Ray medical image generation for data augmentation</li>
+                <li><strong>Total Runtime:</strong> 12,416 seconds (~3.45 hours)</li>
+                <li><strong>Training Speed:</strong> 8.537 samples/second | 0.534 steps/second</li>
+                <li><strong>Total FLOPs:</strong> 2.87 × 10¹⁶</li>
+                <li><strong>Best Performance:</strong> Epoch 3-4 (balanced loss and ROUGE scores)</li>
+                <li><strong>Convergence:</strong> Training loss stabilized around 0.72-0.73</li>
+                <li><strong>Generation Quality:</strong> Output length optimized from 112 to 84 tokens</li>
+                <li><strong>Use Case:</strong> Medical imaging dataset expansion for AI diagnostics training</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Training data
+        const epochs = [1, 2, 3, 4, 5];
+        const trainingLoss = [0.8863, 0.7556, 0.7223, 0.7304, 0.7231];
+        const validationLoss = [0.794, 0.755, 0.739, 0.730, 0.731];
+        const rouge1 = [0.7695, 2.4097, 2.7652, 2.7631, 2.7384];
+        const rouge2 = [0.0439, 0.1656, 0.2959, 0.3533, 0.2240];
+        const rougeL = [0.764, 2.3943, 2.7652, 2.7705, 2.7028];
+        const rougeLsum = [0.770, 2.4066, 2.7692, 2.7668, 2.7135];
+        const genLen = [112.38, 90.80, 88.73, 86.06, 84.46];
+
+        // Chart.js default settings
+        Chart.defaults.font.family = "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+        Chart.defaults.font.size = 12;
+
+        // Loss Chart
+        new Chart(document.getElementById('lossChart'), {
+            type: 'line',
+            data: {
+                labels: epochs,
+                datasets: [{
+                    label: 'Training Loss',
+                    data: trainingLoss,
+                    borderColor: '#667eea',
+                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                    borderWidth: 3,
+                    tension: 0.4,
+                    fill: true,
+                    pointRadius: 5,
+                    pointHoverRadius: 7
+                }, {
+                    label: 'Validation Loss',
+                    data: validationLoss,
+                    borderColor: '#f56565',
+                    backgroundColor: 'rgba(245, 101, 101, 0.1)',
+                    borderWidth: 3,
+                    tension: 0.4,
+                    fill: true,
+                    pointRadius: 5,
+                    pointHoverRadius: 7
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'bottom'
+                    },
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: false,
+                        title: {
+                            display: true,
+                            text: 'Loss Value'
+                        },
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Epoch'
+                        },
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+
+        // ROUGE Scores Chart
+        new Chart(document.getElementById('rougeChart'), {
+            type: 'line',
+            data: {
+                labels: epochs,
+                datasets: [{
+                    label: 'ROUGE-1',
+                    data: rouge1,
+                    borderColor: '#48bb78',
+                    backgroundColor: 'rgba(72, 187, 120, 0.1)',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true
+                }, {
+                    label: 'ROUGE-L',
+                    data: rougeL,
+                    borderColor: '#ed8936',
+                    backgroundColor: 'rgba(237, 137, 54, 0.1)',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true
+                }, {
+                    label: 'ROUGE-Lsum',
+                    data: rougeLsum,
+                    borderColor: '#9f7aea',
+                    backgroundColor: 'rgba(159, 122, 234, 0.1)',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'bottom'
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'ROUGE Score'
+                        },
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Epoch'
+                        },
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+
+        // Generation Length Chart
+        new Chart(document.getElementById('genLenChart'), {
+            type: 'bar',
+            data: {
+                labels: epochs,
+                datasets: [{
+                    label: 'Generation Length (tokens)',
+                    data: genLen,
+                    backgroundColor: [
+                        'rgba(102, 126, 234, 0.8)',
+                        'rgba(102, 126, 234, 0.7)',
+                        'rgba(102, 126, 234, 0.6)',
+                        'rgba(102, 126, 234, 0.5)',
+                        'rgba(102, 126, 234, 0.4)'
+                    ],
+                    borderColor: '#667eea',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: false,
+                        title: {
+                            display: true,
+                            text: 'Average Tokens'
+                        },
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Epoch'
+                        },
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+
+        // ROUGE-2 Chart (Bigram)
+        new Chart(document.getElementById('rouge2Chart'), {
+            type: 'line',
+            data: {
+                labels: epochs,
+                datasets: [{
+                    label: 'ROUGE-2 Score',
+                    data: rouge2,
+                    borderColor: '#f56565',
+                    backgroundColor: 'rgba(245, 101, 101, 0.2)',
+                    borderWidth: 3,
+                    tension: 0.4,
+                    fill: true,
+                    pointRadius: 6,
+                    pointHoverRadius: 8,
+                    pointBackgroundColor: '#f56565'
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    annotation: {
+                        annotations: {
+                            line1: {
+                                type: 'line',
+                                yMin: 0.3533,
+                                yMax: 0.3533,
+                                borderColor: 'rgba(245, 101, 101, 0.5)',
+                                borderWidth: 2,
+                                borderDash: [5, 5],
+                                label: {
+                                    content: 'Peak: 0.353',
+                                    enabled: true,
+                                    position: 'end'
+                                }
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Score'
+                        },
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Epoch'
+                        },
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
